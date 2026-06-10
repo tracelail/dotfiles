@@ -3,6 +3,11 @@ git
 curl
 wget
 jq
+gh
+htop
+flameshot
+syncthing
+gnome-keyring
 conky-all
 sassc
 gtk2-engines-murrine
@@ -10,3 +15,4 @@ fontconfig
 neofetch
 redshift
 redshift-gtk
+pipx

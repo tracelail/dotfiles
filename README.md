@@ -8,6 +8,12 @@ My Linux desktop configuration for Debian 12 (Cinnamon).
 - **GTK Theme**: Orchis-Dark
 - **Icons**: Tela
 - **Neofetch**: System info tool
+- **Redshift**: Blue light filter for night coding
+- **gh**: GitHub CLI
+- **htop**: System monitor
+- **flameshot**: Screenshot tool
+- **syncthing**: Personal file sync (see Personal section below)
+- **gnome-keyring**: Credential storage
 
 ---
 
@@ -29,14 +35,19 @@ make packages   # apt packages only
 make zsh        # Zsh + Oh My Zsh + Powerlevel9k
 make themes     # Orchis-Dark + Tela icons
 make conky      # Mimosa Conky theme
+make redshift   # Redshift light filter
+```
+
+### Optional installs (not included in make all)
+```bash
+make apps       # VSCode, Brave, Discord
+make personal   # Syncthing (personal machines only)
 ```
 
 ### See all available commands
 ```bash
 make help
 ```
-
-> **Note:** `install.sh` is also available if you prefer plain bash over make.
 
 ---
 
@@ -127,18 +138,42 @@ Conky is set to autostart on login via `~/.config/autostart/conky.desktop` with 
 
 ---
 
+### 6. GitHub Authentication
+```bash
+gh auth login
+```
+Choose GitHub.com → HTTPS → Login with web browser.
+
+---
+
+### 7. Syncthing (Personal machines only)
+
+> **Note:** Syncthing may become redundant if a personal Nextcloud server is set up.
+> When that happens, remove `syncthing` from `packages.txt` and the `personal` target from the Makefile.
+
+Syncthing runs as a service and is accessible at `http://localhost:8384` in your browser.
+To enable autostart:
+```bash
+systemctl --user enable syncthing
+systemctl --user start syncthing
+```
+
+---
+
 ## Repo Structure
 
 ```
 dotfiles/
 ├── Makefile                  # Run make help to see all commands
-├── install.sh                # Alternative plain bash installer
 ├── packages.txt              # apt packages list
 ├── configs/
 │   ├── zsh/
-│   │   └── .zshrc            # Zsh config with Powerlevel9k
+│   │   ├── .zshrc            # Zsh config with Powerlevel9k
+│   │   └── .p10k.zsh         # Powerlevel10k prompt config
 │   ├── conky/
 │   │   └── Mimosa/           # Mimosa Verdant Conky theme
+│   ├── redshift/
+│   │   └── redshift.conf     # Redshift night light config
 │   └── themes/
 │       └── Orchis-Dark/      # GTK theme
 └── README.md
@@ -158,6 +193,12 @@ dotfiles/
 | Orchis-Dark GTK | https://www.gnome-look.org/p/1357889 — by vinceliuice |
 | Tela Icons | https://github.com/vinceliuice/Tela-icon-theme — by vinceliuice |
 | Neofetch | https://github.com/dylanaraps/neofetch |
+| Redshift | https://github.com/jonls/redshift |
+| gh CLI | https://cli.github.com |
+| Syncthing | https://syncthing.net |
+| VSCode | https://code.visualstudio.com |
+| Brave | https://brave.com/linux |
+| Discord | https://discord.com |
 
 ---
 
@@ -191,3 +232,10 @@ Lower number = closer to the taskbar. Negative values push it below.
 ```bash
 grep "gap_y\|alignment" ~/.config/conky/Mimosa/Mimosa.conf
 ```
+
+**Redshift not starting**
+Check autostart is enabled:
+```bash
+cat ~/.config/autostart/redshift-gtk.desktop | grep -E "Hidden|Autostart"
+```
+Both should be `false` and `true` respectively. If not, re-run `make redshift`.
