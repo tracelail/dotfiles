@@ -1,0 +1,3 @@
+# SSH: only the config is managed. Keys are generated per machine and never committed.
+.ssh/*
+!.ssh/config
