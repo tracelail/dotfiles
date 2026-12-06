@@ -55,7 +55,7 @@ Tested on Debian 12 (bookworm). Debian 13 (trixie) is supported: packages that d
 
 ### Reaching a dev machine from the desktop
 
-`dev` and `both` machines run an SSH server. To connect from the desktop (or from VSCode Remote-SSH), add a `Host` entry for the dev machine to `home/private_dot_ssh/config` in this repo, then generate a key on the desktop and copy it over with `ssh-copy-id`.
+`dev` and `both` machines run an SSH server. To connect from the desktop (or from VSCode Remote-SSH), add a `Host` entry for the dev machine to `home/private_dot_ssh/private_config` in this repo, then generate a key on the desktop and copy it over with `ssh-copy-id`.
 
 ---
 
@@ -111,7 +111,7 @@ dotfiles/
     ├── dot_zshrc, dot_p10k.zsh
     ├── private_dot_config/   # git, conky, redshift, autostart (private_ = mode 700)
     ├── private_dot_local/private_share/fonts/
-    └── private_dot_ssh/config
+    └── private_dot_ssh/private_config
 ```
 
 ---
