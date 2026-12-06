@@ -1,41 +1,77 @@
 {{ template "script-preamble.sh" . }}
-{{- $desktop := ne .machine_type "dev" }}
-{{- $dev := ne .machine_type "desktop" }}
+{{- $on := dict "base" true "desktop" (ne .machine_type "dev") "dev" (ne .machine_type "desktop") }}
 {{- $ver := .chezmoi.osRelease.versionID }}
+{{- $codename := .chezmoi.osRelease.versionCodename }}
 {{- $rel := dict }}
 {{- if hasKey .packages.apt.by_release $ver }}{{ $rel = index .packages.apt.by_release $ver }}{{ end }}
-# apt packages. machine_type={{ .machine_type }}, Debian {{ $ver }} ({{ .chezmoi.osRelease.versionCodename }}).
-# Re-runs whenever this rendered text changes: a package list, the machine type, or the Debian release.
+# System packages. machine_type={{ .machine_type }}, Debian {{ $ver }} ({{ $codename }}).
+# Re-runs whenever this rendered text changes: a list, a repo, a pinned version, the machine type
+# or the Debian release.
 
+# 1. Debian packages
 pkgs=(
 {{- range .packages.apt.base }} {{ . }}{{ end }}
-{{- if $desktop }}{{ range .packages.apt.desktop }} {{ . }}{{ end }}{{ range (get $rel "desktop" | default list) }} {{ . }}{{ end }}{{ end }}
-{{- if $dev }}{{ range .packages.apt.dev }} {{ . }}{{ end }}{{ range (get $rel "dev" | default list) }} {{ . }}{{ end }}{{ end }}
+{{- if $on.desktop }}{{ range .packages.apt.desktop }} {{ . }}{{ end }}{{ range (get $rel "desktop" | default list) }} {{ . }}{{ end }}{{ end }}
+{{- if $on.dev }}{{ range .packages.apt.dev }} {{ . }}{{ end }}{{ range (get $rel "dev" | default list) }} {{ . }}{{ end }}{{ end }}
 )
 {{- if not (hasKey .packages.apt.by_release $ver) }}
 echo "NOTE: no release-specific packages listed for Debian {{ $ver }} in packages.yaml" >&2
 {{- end }}
-
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${pkgs[@]}"
-{{- if $dev }}
 
-# Docker CE from Docker's apt repo (https://docs.docker.com/engine/install/debian/)
-if [ ! -f /etc/apt/sources.list.d/docker.list ]; then
-    sudo install -m 0755 -d /etc/apt/keyrings
-    sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-    sudo chmod a+r /etc/apt/keyrings/docker.asc
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ .chezmoi.osRelease.versionCodename }} stable" \
-        | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
-    sudo apt-get update
-fi
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y{{ range .packages.apt.docker }} {{ . }}{{ end }}
+# 2. Third-party apt repos, each key checked against its pinned fingerprint.
+add_repo() {  # name key_url fingerprint keyring line
+    local name=$1 url=$2 fpr=$3 keyring=$4 line=$5 tmp gnupghome
+    if [ ! -f "$keyring" ]; then
+        tmp="$(mktemp)"
+        gnupghome="$(mktemp -d)"
+        curl -fsSL -o "$tmp" "$url"
+        if ! gpg --homedir "$gnupghome" --show-keys --with-colons "$tmp" | awk -F: '$1=="fpr"{print $10}' | grep -qx "$fpr"; then
+            echo "ERROR: $name signing key does not match fingerprint $fpr; not adding the repo." >&2
+            exit 1
+        fi
+        sudo install -D -m 0644 "$tmp" "$keyring"
+        rm -rf "$tmp" "$gnupghome"
+    fi
+    echo "$line" | sudo tee "/etc/apt/sources.list.d/$name.list" >/dev/null
+}
+repo_pkgs=()
+{{- range $name, $r := .packages.apt_repos }}
+{{- if index $on $r.gate }}
+add_repo {{ $name }} {{ $r.key_url | quote }} {{ $r.fingerprint }} {{ $r.keyring }} {{ $r.line | replace "{keyring}" $r.keyring | replace "{codename}" $codename | quote }}
+repo_pkgs+=({{ range $r.packages }} {{ . }}{{ end }} )
+{{- end }}
+{{- end }}
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${repo_pkgs[@]}"
+
+# 3. Direct .deb downloads: install if missing, or if the pinned version is not the installed one.
+install_deb() {  # package url [pinned_version]
+    local pkg=$1 url=$2 want=${3:-} have tmp
+    have="$(dpkg-query -W -f='${Version}' "$pkg" 2>/dev/null || true)"
+    # Compare only the upstream part (before any "-"): RStudio's 2026.11.1-204 installs as 2026.11.1+204.
+    if [ -n "$have" ] && { [ -z "$want" ] || [[ "$have" == *"${want%%-*}"* ]]; }; then
+        return 0
+    fi
+    tmp="$(mktemp -d)"
+    curl -fsSL -o "$tmp/$pkg.deb" "$url"
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/$pkg.deb"
+    rm -rf "$tmp"
+}
+{{- range $pkg, $d := .packages.debs }}
+{{- if index $on $d.gate }}
+{{- $want := get $.versions $pkg | default "" }}
+install_deb {{ $pkg }} {{ $d.url | replace "{version}" $want | quote }}{{ if $want }} {{ $want | quote }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if $on.dev }}
+
+# 4. Docker group and SSH server (dev): reach this machine from the desktop, e.g. VSCode Remote-SSH.
 if ! id -nG "$USER" | grep -qw docker; then
     sudo usermod -aG docker "$USER"
     echo "NOTE: log out and back in for docker group membership." >&2
 fi
-
-# SSH server, so this machine can be reached from the desktop (e.g. VSCode Remote-SSH).
 if has_systemd; then
     sudo systemctl enable --now ssh
 else

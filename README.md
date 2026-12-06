@@ -6,11 +6,11 @@ Each machine picks a `machine_type` the first time chezmoi runs:
 
 | machine_type | Gets |
 |---|---|
-| `desktop` | Shell, Cinnamon theme and icons, Conky, Redshift, Flameshot, Syncthing, VSCode, Brave, Discord |
-| `dev` | Shell, Docker, Java, seqkit, pixi (Nextflow, nf-test, nf-core), uv tools, gitleaks, SSH server. No desktop files. |
-| `both` | Everything |
+| `desktop` | Cinnamon theme and icons, Conky, Redshift, Flameshot, Syncthing, VSCode, Chrome, Brave, Claude Desktop, Discord, Slack, Zoom, Obsidian, Zotero, RStudio, TinyTeX, IGV |
+| `dev` | Docker, Java, seqkit, Nextflow, nf-test, nf-core, just, Python dev tools (ruff, mypy, pre-commit, copier), gitleaks, SSH server. No desktop files. |
+| `both` | Everything. Pick this for a laptop you also do pipeline work on. |
 
-Every machine gets zsh with Oh My Zsh and Powerlevel10k, git config, `~/.ssh/config`, and `tldr`.
+Every machine gets zsh with Oh My Zsh and Powerlevel10k, git config, `~/.ssh/config`, R (from CRAN) with your R packages (precompiled from Posit Package Manager via a managed `~/.Rprofile`), pandoc, Claude Code, rclone, `tldr`, and a pixi `datasci` environment (see below).
 
 Tested on Debian 12 (bookworm). Debian 13 (trixie) is supported: packages that differ between releases are listed per release in `home/.chezmoidata/packages.yaml`, and upgrading the OS makes the next `chezmoi apply` install the right ones.
 
@@ -48,10 +48,19 @@ Tested on Debian 12 (bookworm). Debian 13 (trixie) is supported: packages that d
 8. Desktop: start `redshift-gtk` (it also autostarts on login). Then System Settings, Themes:
    - Applications and Desktop: `Orchis-Dark`
    - Icons: `Tela`
-9. Confirm nothing is out of sync. This must print nothing:
+9. Sign in to the apps that need it: `claude` (Claude Code), Claude Desktop, Slack, Zoom, Obsidian (open your vault), Zotero (sign in to sync).
+10. Confirm nothing is out of sync. This must print nothing:
    ```bash
    chezmoi diff
    ```
+
+### Python for data work: pixi instead of conda
+
+There is no conda. pixi uses the same conda-forge and bioconda packages, but keeps each environment isolated and only puts the commands you choose on your PATH.
+
+- Quick analysis anywhere: `ipython` runs from the global `datasci` environment (pandas, numpy, scipy, seaborn). In VSCode or Jupyter, pick the kernel **Python (datasci, pixi)**.
+- A project: `pixi init`, then `pixi add pandas seaborn`, then `pixi run python script.py` or `pixi shell` (like `conda activate`, but per folder). The `pixi.toml` and `pixi.lock` files make it reproducible.
+- Add a package to the global environment: `pixi global add --environment datasci <package>`, and add it to `packages.yaml` so new machines get it too.
 
 ### Reaching a dev machine from the desktop
 

@@ -1,31 +1,27 @@
 {{ if ne .machine_type "dev" -}}
 {{ template "script-preamble.sh" . }}
-# Desktop apps, GTK theme, icons, font cache.
+# Desktop extras that are not apt packages: TeX, Zotero, GTK theme, icons, font cache.
 # Orchis {{ .versions.orchis }}, Tela {{ .versions.tela }}: changing a pin in packages.yaml re-runs this script.
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# VSCode (its .deb also adds Microsoft's apt repo for updates)
-if ! command -v code >/dev/null; then
-    curl -fsSL -o "$tmp/vscode.deb" "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64"
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/vscode.deb"
+# TinyTeX (https://yihui.org/tinytex/): small TeX Live in ~/.TinyTeX for R Markdown and pandoc
+# PDFs. Missing LaTeX packages install on demand via tlmgr.
+if [ ! -x "$HOME/.TinyTeX/bin/x86_64-linux/tlmgr" ]; then
+    curl -fsSL https://yihui.org/tinytex/install-bin-unix.sh | sh
 fi
 
-# Brave (https://brave.com/linux/)
-if ! command -v brave-browser >/dev/null; then
-    sudo curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg \
-        https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
-    echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" \
-        | sudo tee /etc/apt/sources.list.d/brave-browser-release.list >/dev/null
-    sudo apt-get update
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y brave-browser
-fi
-
-# Discord
-if ! command -v discord >/dev/null; then
-    curl -fsSL -o "$tmp/discord.deb" "https://discord.com/api/download?platform=linux&format=deb"
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/discord.deb"
+# Zotero, official tarball (Zotero supports only this or zotero-deb on Linux). It updates itself.
+zotero_dir="$HOME/.local/share/zotero"
+if [ ! -x "$zotero_dir/zotero" ]; then
+    curl -fsSL -o "$tmp/zotero.tar.xz" "https://www.zotero.org/download/client/dl?channel=release&platform=linux-x86_64"
+    mkdir -p "$tmp/zotero"
+    tar -xJf "$tmp/zotero.tar.xz" -C "$tmp/zotero" --strip-components=1
+    mkdir -p "$(dirname "$zotero_dir")" "$HOME/.local/share/applications"
+    mv "$tmp/zotero" "$zotero_dir"
+    (cd "$zotero_dir" && ./set_launcher_icon)
+    ln -sf "$zotero_dir/zotero.desktop" "$HOME/.local/share/applications/zotero.desktop"
 fi
 
 # Orchis-Dark GTK theme, built from the pinned upstream tag (needs sassc).

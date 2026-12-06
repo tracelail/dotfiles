@@ -1,0 +1,23 @@
+{{ template "script-preamble.sh" . }}
+# R packages into the user library (R itself comes from the CRAN apt repo in 10-apt).
+# BiocManager installs CRAN and Bioconductor packages and their dependencies, using the same
+# Posit binary repos as ~/.Rprofile (shared template .chezmoitemplates/r-repos.R).
+# Re-runs whenever the list in packages.yaml changes.
+
+rscript="$(mktemp --suffix=.R)"
+trap 'rm -f "$rscript"' EXIT
+cat > "$rscript" <<'RSCRIPT'
+want <- commandArgs(trailingOnly = TRUE)
+lib <- Sys.getenv("R_LIBS_USER")
+dir.create(lib, recursive = TRUE, showWarnings = FALSE)
+.libPaths(c(lib, .libPaths()))
+{{ template "r-repos.R" . }}
+options(Ncpus = 2L)
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager", lib = lib)
+missing <- setdiff(want, rownames(installed.packages()))
+if (length(missing)) BiocManager::install(missing, lib = lib, update = FALSE, ask = FALSE)
+# install.packages only warns on failure, so check explicitly.
+still <- setdiff(want, rownames(installed.packages()))
+if (length(still)) stop("R packages failed to install: ", paste(still, collapse = " "))
+RSCRIPT
+Rscript "$rscript"{{ range .packages.r }} {{ . }}{{ end }}

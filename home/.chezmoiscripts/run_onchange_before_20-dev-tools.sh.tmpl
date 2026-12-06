@@ -1,22 +1,30 @@
 {{ template "script-preamble.sh" . }}
-{{- $dev := ne .machine_type "desktop" }}
+{{- $on := dict "base" true "desktop" (ne .machine_type "dev") "dev" (ne .machine_type "desktop") }}
 # User-level tools (no sudo). machine_type={{ .machine_type }}.
-# Re-runs whenever a tool list or pinned version in packages.yaml changes.
+# Re-runs whenever a tool list, pixi environment or pinned version in packages.yaml changes.
 
 # uv, then Python CLIs as uv tools. UV_NO_MODIFY_PATH: ~/.zshrc is managed by chezmoi.
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh
-uv_tools=({{ range .packages.uv_tool.base }} {{ . }}{{ end }}{{ if $dev }}{{ range .packages.uv_tool.dev }} {{ . }}{{ end }}{{ end }} )
+uv_tools=({{ range .packages.uv_tool.base }} {{ . }}{{ end }}{{ if $on.dev }}{{ range .packages.uv_tool.dev }} {{ . }}{{ end }}{{ end }} )
 for tool in "${uv_tools[@]}"; do
     uv tool install --quiet "$tool"
 done
-{{- if $dev }}
 
-# pixi, then global environments (conda-forge + bioconda).
+# pixi, then global environments (conda-forge + bioconda). This replaces conda: each
+# environment is isolated and only its exposed executables land in ~/.pixi/bin.
 export PIXI_NO_TELEMETRY=1
 command -v pixi >/dev/null || curl -fsSL https://pixi.sh/install.sh | PIXI_NO_PATH_UPDATE=1 bash
-{{- range $env, $pkgs := .packages.pixi_global }}
-pixi global install --environment {{ $env }} --channel conda-forge --channel bioconda{{ range $pkgs }} {{ . }}{{ end }}
+{{- range $env, $e := .packages.pixi_global }}
+{{- if index $on $e.gate }}
+pixi global install --environment {{ $env }} --channel conda-forge --channel bioconda
+{{- range (get $e "expose" | default list) }} --expose {{ . }}{{ end }}
+{{- range $e.packages }} {{ . | quote }}{{ end }}
+{{- if get $e "jupyter_kernel" }}
+"$HOME/.pixi/envs/{{ $env }}/bin/python" -m ipykernel install --user --name {{ $env }} --display-name "Python ({{ $env }}, pixi)"
 {{- end }}
+{{- end }}
+{{- end }}
+{{- if $on.dev }}
 
 # gitleaks release binary, checksum-verified.
 gitleaks_version="{{ .versions.gitleaks }}"

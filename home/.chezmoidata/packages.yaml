@@ -1,15 +1,36 @@
-# The ONLY place packages and pinned versions are listed. Editing a list re-runs the
-# script that installs it (run_onchange_ scripts render these lists into their content).
+# The ONLY place packages, repos and pinned versions are listed. Editing anything here
+# re-runs the script that installs it (run_onchange_ scripts render this data into their content).
 #
 # Gates: base = every machine; desktop = machine_type desktop|both; dev = dev|both.
 
 packages:
   apt:
-    base: [zsh, git, curl, wget, jq, gh, htop, fontconfig]
+    base:
+      - zsh
+      - git
+      - curl
+      - wget
+      - jq
+      - gh
+      - htop
+      - fontconfig
+      - gnupg             # verifies third-party apt keys
+      - ca-certificates
+      - rclone
+      - zip
+      - screen
+      - bind9-dnsutils
+      - traceroute
+      - libcurl4-openssl-dev  # R package builds
+      - libssl-dev            # R package builds
+      - libxml2-dev           # R package builds
+      - libuv1-dev            # R package builds (fs, needed by rmarkdown)
     desktop:
       - flameshot
       - syncthing
       - gnome-keyring
+      - seahorse
+      - libsecret-tools
       - conky-all
       - playerctl         # Conky Mimosa media widget
       - wireless-tools    # iwgetid, Conky Mimosa SSID widget
@@ -18,20 +39,114 @@ packages:
       - gtk2-engines-murrine
       - redshift
       - redshift-gtk
+      - wmctrl
+      - dconf-editor
+      - pavucontrol
+      - ffmpeg
+      - adb
+      - alien
+      - zram-tools
     dev: [default-jdk, seqkit, shellcheck, openssh-server]
     # Packages that differ between Debian releases, keyed by VERSION_ID.
     by_release:
       "12": { desktop: [neofetch] }
       "13": { desktop: [fastfetch] }
-    # From Docker's apt repo (added by the script), dev only.
-    docker: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+
+  # Third-party apt repos. The script downloads the key, refuses it unless one of its
+  # fingerprints matches, then writes the list. {keyring} and {codename} are filled in.
+  apt_repos:
+    docker:
+      gate: dev
+      key_url: https://download.docker.com/linux/debian/gpg
+      fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+      keyring: /etc/apt/keyrings/docker.asc
+      line: "deb [arch=amd64 signed-by={keyring}] https://download.docker.com/linux/debian {codename} stable"
+      packages: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+    cran:
+      gate: base
+      # Key and suite per https://cloud.r-project.org/bin/linux/debian/ (key rotated 2026-11-19; R 4.6 suites).
+      key_url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xBA4EE5DE858FFFA7CFD8563908FC7B745769E9E4"
+      fingerprint: BA4EE5DE858FFFA7CFD8563908FC7B745769E9E4
+      keyring: /etc/apt/keyrings/cran_debian.asc
+      line: "deb [signed-by={keyring}] https://cloud.r-project.org/bin/linux/debian {codename}-cran46/"
+      packages: [r-base, r-base-dev]
+    claude-code:
+      gate: base
+      key_url: https://downloads.claude.ai/keys/claude-code.asc
+      fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+      keyring: /etc/apt/keyrings/claude-code.asc
+      line: "deb [signed-by={keyring}] https://downloads.claude.ai/claude-code/apt/stable stable main"
+      packages: [claude-code]
+    claude-desktop:
+      gate: desktop
+      key_url: https://downloads.claude.ai/claude-desktop/key.asc
+      fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+      keyring: /usr/share/keyrings/claude-desktop-archive-keyring.asc
+      line: "deb [arch=amd64,arm64 signed-by={keyring}] https://downloads.claude.ai/claude-desktop/apt/stable stable main"
+      packages: [claude-desktop]
+    brave-browser:
+      gate: desktop
+      key_url: https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+      fingerprint: DBF1A116C220B8C7164F98230686B78420038257
+      keyring: /usr/share/keyrings/brave-browser-archive-keyring.gpg
+      line: "deb [signed-by={keyring}] https://brave-browser-apt-release.s3.brave.com/ stable main"
+      packages: [brave-browser]
+
+  # Direct .deb downloads. Installed when the package is missing, or when a pinned
+  # version (in versions:, same key as the package) is not the installed one.
+  # {version} in the URL is filled in. Several of these add their own apt repo for updates.
+  debs:
+    pandoc:
+      gate: base
+      url: "https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-1-amd64.deb"
+    code:
+      gate: desktop
+      url: "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64"
+    google-chrome-stable:
+      gate: desktop
+      url: https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+    discord:
+      gate: desktop
+      url: "https://discord.com/api/download?platform=linux&format=deb"
+    slack-desktop:
+      gate: desktop
+      url: "https://downloads.slack-edge.com/desktop-releases/linux/x64/{version}/slack-desktop-{version}-amd64.deb"
+    zoom:
+      gate: desktop
+      url: https://zoom.us/client/latest/zoom_amd64.deb
+    obsidian:
+      gate: desktop
+      url: "https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/obsidian_{version}_amd64.deb"
+    rstudio:
+      gate: desktop
+      # Posit's single .deb (built on Ubuntu jammy) targets Debian 13; runs on Debian 12.
+      url: "https://download1.rstudio.org/electron/jammy/amd64/rstudio-{version}-amd64.deb"
+
   uv_tool:
     base: [tldr]
     dev: [ruff, mypy, pre-commit, copier, git-filter-repo]
+
+  # pixi global environments (conda-forge + bioconda). expose: only these executables go on
+  # PATH (omit to expose everything the listed packages provide).
   pixi_global:
-    # environment name -> packages (conda-forge + bioconda), dev only
-    just: [just]
-    nf-core: [nextflow, nf-test, nf-core]
+    datasci:
+      gate: base
+      packages: [python=3.12, pandas, numpy, scipy, seaborn, ipython, ipykernel]
+      expose: [ipython]
+      jupyter_kernel: true
+    igv:
+      gate: desktop
+      packages: [igv]
+      expose: [igv]
+    just:
+      gate: dev
+      packages: [just]
+    nf-core:
+      gate: dev
+      packages: [nextflow, nf-test, nf-core]
+
+  # R packages, top level only; BiocManager pulls in dependencies (CRAN and Bioconductor).
+  r: [BiocManager, ape, gplots, lmtest, mvtnorm, outliers, rmarkdown, TeachingDemos, ALL, DESeq2, multtest]
 
 versions:
   gitleaks: "8.30.1"
@@ -39,3 +154,7 @@ versions:
   powerlevel10k_media: "145eb9fbc2f42ee408dacd9b22d8e6e0e553f83d"
   orchis: "2026-07-07"
   tela: "2026-07-07"
+  pandoc: "3.14"
+  slack-desktop: "4.53.292"
+  obsidian: "1.15.1"
+  rstudio: "2026.11.1-204"
