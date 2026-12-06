@@ -1,0 +1,22 @@
+# Downloaded by chezmoi on apply. Versions are pinned in .chezmoidata/packages.yaml.
+
+[".oh-my-zsh"]
+    type = "archive"
+    url = "https://github.com/ohmyzsh/ohmyzsh/archive/master.tar.gz"
+    stripComponents = 1
+    refreshPeriod = "168h"
+
+[".oh-my-zsh/custom/themes/powerlevel10k"]
+    type = "archive"
+    url = "https://github.com/romkatv/powerlevel10k/archive/refs/tags/{{ .versions.powerlevel10k }}.tar.gz"
+    stripComponents = 1
+
+{{ if ne .machine_type "dev" -}}
+{{- /* Terminal font only matters where a terminal is drawn. */ -}}
+{{ range list "Regular" "Bold" "Italic" "Bold Italic" -}}
+[".local/share/fonts/MesloLGS NF {{ . }}.ttf"]
+    type = "file"
+    url = "https://github.com/romkatv/powerlevel10k-media/raw/{{ $.versions.powerlevel10k_media }}/MesloLGS%20NF%20{{ . | replace " " "%20" }}.ttf"
+
+{{ end -}}
+{{- end }}

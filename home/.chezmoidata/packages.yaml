@@ -1,0 +1,41 @@
+# The ONLY place packages and pinned versions are listed. Editing a list re-runs the
+# script that installs it (run_onchange_ scripts render these lists into their content).
+#
+# Gates: base = every machine; desktop = machine_type desktop|both; dev = dev|both.
+
+packages:
+  apt:
+    base: [zsh, git, curl, wget, jq, gh, htop, fontconfig]
+    desktop:
+      - flameshot
+      - syncthing
+      - gnome-keyring
+      - conky-all
+      - playerctl         # Conky Mimosa media widget
+      - wireless-tools    # iwgetid, Conky Mimosa SSID widget
+      - bc                # Conky Mimosa scripts
+      - sassc             # Orchis builds its CSS at install time
+      - gtk2-engines-murrine
+      - redshift
+      - redshift-gtk
+    dev: [default-jdk, seqkit, shellcheck, openssh-server]
+    # Packages that differ between Debian releases, keyed by VERSION_ID.
+    by_release:
+      "12": { desktop: [neofetch] }
+      "13": { desktop: [fastfetch] }
+    # From Docker's apt repo (added by the script), dev only.
+    docker: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+  uv_tool:
+    base: [tldr]
+    dev: [ruff, mypy, pre-commit, copier, git-filter-repo]
+  pixi_global:
+    # environment name -> packages (conda-forge + bioconda), dev only
+    just: [just]
+    nf-core: [nextflow, nf-test, nf-core]
+
+versions:
+  gitleaks: "8.30.1"
+  powerlevel10k: "v1.21.0"
+  powerlevel10k_media: "145eb9fbc2f42ee408dacd9b22d8e6e0e553f83d"
+  orchis: "2026-07-07"
+  tela: "2026-07-07"

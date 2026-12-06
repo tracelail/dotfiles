@@ -1,0 +1,9 @@
+# Managed by chezmoi. Keys are per machine and never in git:
+#   ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_explorer
+# then register the .pub with the Northeastern HPC (see README).
+
+Host explorer
+    HostName login.explorer.northeastern.edu
+    User lail.j
+    IdentityFile ~/.ssh/id_ed25519_explorer
+    IdentitiesOnly yes

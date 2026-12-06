@@ -1,0 +1,27 @@
+{{- /* Answers are asked once and stored only in the local ~/.config/chezmoi/chezmoi.toml, never in git. */ -}}
+{{- $type := promptChoiceOnce . "machine_type" "Machine type" (list "desktop" "dev" "both") -}}
+{{- $gitEmail := promptStringOnce . "git_email" "Git commit email" -}}
+{{- $owmKey := "" -}}
+{{- $owmCity := "" -}}
+{{- $lat := "" -}}
+{{- $lon := "" -}}
+{{- $iface := "" -}}
+{{- if ne $type "dev" -}}
+{{-   $owmKey = promptStringOnce . "owm_api_key" "OpenWeatherMap API key" -}}
+{{-   $owmCity = promptStringOnce . "owm_city_id" "OpenWeatherMap city ID" -}}
+{{-   $lat = promptStringOnce . "redshift_lat" "Redshift latitude (e.g. 35.7)" -}}
+{{-   $lon = promptStringOnce . "redshift_lon" "Redshift longitude (e.g. -79.0)" -}}
+{{-   $defaultIface := output "sh" "-c" "ip route show default 2>/dev/null | awk '{print $5; exit}'" | trim -}}
+{{-   $iface = promptStringOnce . "net_interface" "Network interface for Conky" $defaultIface -}}
+{{- end -}}
+
+[data]
+    machine_type = {{ $type | quote }}
+    git_email = {{ $gitEmail | quote }}
+{{- if ne $type "dev" }}
+    owm_api_key = {{ $owmKey | quote }}
+    owm_city_id = {{ $owmCity | quote }}
+    redshift_lat = {{ $lat | quote }}
+    redshift_lon = {{ $lon | quote }}
+    net_interface = {{ $iface | quote }}
+{{- end }}

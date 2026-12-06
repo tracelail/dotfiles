@@ -1,0 +1,50 @@
+{{ template "script-preamble.sh" . }}
+{{- $desktop := ne .machine_type "dev" }}
+{{- $dev := ne .machine_type "desktop" }}
+{{- $ver := .chezmoi.osRelease.versionID }}
+{{- $rel := dict }}
+{{- if hasKey .packages.apt.by_release $ver }}{{ $rel = index .packages.apt.by_release $ver }}{{ end }}
+# apt packages. machine_type={{ .machine_type }}, Debian {{ $ver }} ({{ .chezmoi.osRelease.versionCodename }}).
+# Re-runs whenever this rendered text changes: a package list, the machine type, or the Debian release.
+
+pkgs=(
+{{- range .packages.apt.base }} {{ . }}{{ end }}
+{{- if $desktop }}{{ range .packages.apt.desktop }} {{ . }}{{ end }}{{ range (get $rel "desktop" | default list) }} {{ . }}{{ end }}{{ end }}
+{{- if $dev }}{{ range .packages.apt.dev }} {{ . }}{{ end }}{{ range (get $rel "dev" | default list) }} {{ . }}{{ end }}{{ end }}
+)
+{{- if not (hasKey .packages.apt.by_release $ver) }}
+echo "NOTE: no release-specific packages listed for Debian {{ $ver }} in packages.yaml" >&2
+{{- end }}
+
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${pkgs[@]}"
+{{- if $dev }}
+
+# Docker CE from Docker's apt repo (https://docs.docker.com/engine/install/debian/)
+if [ ! -f /etc/apt/sources.list.d/docker.list ]; then
+    sudo install -m 0755 -d /etc/apt/keyrings
+    sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+    sudo chmod a+r /etc/apt/keyrings/docker.asc
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ .chezmoi.osRelease.versionCodename }} stable" \
+        | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+    sudo apt-get update
+fi
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y{{ range .packages.apt.docker }} {{ . }}{{ end }}
+if ! id -nG "$USER" | grep -qw docker; then
+    sudo usermod -aG docker "$USER"
+    echo "NOTE: log out and back in for docker group membership." >&2
+fi
+
+# SSH server, so this machine can be reached from the desktop (e.g. VSCode Remote-SSH).
+if has_systemd; then
+    sudo systemctl enable --now ssh
+else
+    echo "NOTE: no systemd (container?); not enabling the ssh service." >&2
+fi
+{{- end }}
+
+# Default shell
+zsh_path="$(command -v zsh)"
+if [ "$(getent passwd "$USER" | cut -d: -f7)" != "$zsh_path" ]; then
+    sudo chsh -s "$zsh_path" "$USER"
+fi

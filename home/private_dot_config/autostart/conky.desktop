@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Conky
+Exec=bash -c "sleep 10 && cd ~/.config/conky/Mimosa && bash start.sh"
+StartupNotify=false
+Terminal=false

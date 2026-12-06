@@ -1,241 +1,134 @@
-# Dotfiles
+# dotfiles
 
-My Linux desktop configuration for Debian 12 (Cinnamon).
+One repo, managed by [chezmoi](https://www.chezmoi.io), that takes a fresh Debian machine to a working setup with one command. It replaces the old Make-based `dotfiles` and `dev-setup` repos (parked in `legacy/` until the migration is verified).
 
-## What's included
-- **Shell**: Zsh + Oh My Zsh + Powerlevel9k theme + Powerline fonts
-- **Conky**: Mimosa Verdant theme (weather, system stats, network)
-- **GTK Theme**: Orchis-Dark
-- **Icons**: Tela
-- **Neofetch**: System info tool
-- **Redshift**: Blue light filter for night coding
-- **gh**: GitHub CLI
-- **htop**: System monitor
-- **flameshot**: Screenshot tool
-- **syncthing**: Personal file sync (see Personal section below)
-- **gnome-keyring**: Credential storage
+Each machine picks a `machine_type` the first time chezmoi runs:
 
----
+| machine_type | Gets |
+|---|---|
+| `desktop` | Shell, Cinnamon theme and icons, Conky, Redshift, Flameshot, Syncthing, VSCode, Brave, Discord |
+| `dev` | Shell, Docker, Java, seqkit, pixi (Nextflow, nf-test, nf-core), uv tools, gitleaks, SSH server. No desktop files. |
+| `both` | Everything |
 
-## Install on a new machine
+Every machine gets zsh with Oh My Zsh and Powerlevel10k, git config, `~/.ssh/config`, and `tldr`.
 
-```bash
-git clone https://github.com/tracelail/dotfiles.git
-cd dotfiles
-```
-
-### Full install
-```bash
-make all
-```
-
-### Or install individual components
-```bash
-make packages   # apt packages only
-make zsh        # Zsh + Oh My Zsh + Powerlevel9k
-make themes     # Orchis-Dark + Tela icons
-make conky      # Mimosa Conky theme
-make redshift   # Redshift light filter
-```
-
-### Optional installs (not included in make all)
-```bash
-make apps       # VSCode, Brave, Discord
-make personal   # Syncthing (personal machines only)
-```
-
-### See all available commands
-```bash
-make help
-```
+Tested on Debian 12 (bookworm). Debian 13 (trixie) is supported: packages that differ between releases are listed per release in `home/.chezmoidata/packages.yaml`, and upgrading the OS makes the next `chezmoi apply` install the right ones.
 
 ---
 
-## Post-install: Required Manual Steps
+## New machine
 
-### 1. Terminal Font (Zsh / Powerlevel9k)
+1. Update the system:
+   ```bash
+   sudo apt update && sudo apt upgrade
+   ```
+2. Install curl and git (skip if present):
+   ```bash
+   sudo apt install curl git
+   ```
+3. Install chezmoi and apply this repo. Answer the machine type prompt.
+   ```bash
+   sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply tracelail/dotfiles
+   ```
+4. Answer the local prompts. These are stored only in `~/.config/chezmoi/chezmoi.toml` on this machine, never in git:
+   - Git commit email
+   - Desktop only: OpenWeatherMap API key and city ID (see below), Redshift latitude and longitude, network interface for Conky (the default is detected)
+5. Sign in to GitHub (this also sets up git credentials):
+   ```bash
+   gh auth login
+   ```
+   Choose GitHub.com, HTTPS, login with web browser.
+6. SSH key for the Northeastern HPC (one key per machine, never copied between machines):
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_explorer
+   ssh-copy-id -i ~/.ssh/id_ed25519_explorer.pub explorer
+   ```
+   Then `ssh explorer`.
+7. Log out and back in (default shell is now zsh; docker group on dev machines). Open a terminal and check the Powerlevel10k prompt. Set the terminal font to **MesloLGS NF**: Terminal, Preferences, Profile, Text, uncheck "Use the system fixed width font".
+8. Desktop: start `redshift-gtk` (it also autostarts on login). Then System Settings, Themes:
+   - Applications and Desktop: `Orchis-Dark`
+   - Icons: `Tela`
+9. Confirm nothing is out of sync. This must print nothing:
+   ```bash
+   chezmoi diff
+   ```
 
-Powerline fonts are installed automatically but you need to select one in your terminal:
+### Reaching a dev machine from the desktop
 
-- Open Terminal → **Preferences** → select your profile → **Text** tab
-- Uncheck **"Use the system fixed width font"**
-- Choose a Powerline font e.g. `DejaVu Sans Mono for Powerline`
-- Restart your terminal
-
-**References:**
-- https://ohmyz.sh/#install
-- https://github.com/Powerlevel9k/powerlevel9k#installation
-- https://powerline.readthedocs.io/en/latest/installation/linux.html#fonts-installation
-
----
-
-### 2. OpenWeatherMap API Key & City ID
-
-The Conky weather widget requires a free OpenWeatherMap account.
-
-**Reference:** https://malformed-blog.blogspot.com/2025/02/how-to-apply-theme.html
-
-**Steps:**
-1. Go to https://openweathermap.org and create a free account
-2. Verify your email
-3. Go to your profile → **My API Keys** and copy your key
-4. **Important:** New API keys take a few hours to activate after account creation
-5. Find your city ID by going to https://old.openweathermap.org (the new site no longer shows IDs in the URL)
-   - Search for your city → click on it
-   - Copy the number at the end of the URL: `https://old.openweathermap.org/city/XXXXXXX`
-6. Edit the weather script:
-```bash
-nano ~/.config/conky/Mimosa/scripts/weather-v4.0.sh
-```
-   Set these two values:
-```bash
-city_id=YOUR_CITY_ID
-api_key=YOUR_API_KEY
-```
-   Or use sed:
-```bash
-sed -i 's/city_id=.*/city_id=YOUR_CITY_ID/' ~/.config/conky/Mimosa/scripts/weather-v4.0.sh
-sed -i 's/api_key=.*/api_key=YOUR_API_KEY/' ~/.config/conky/Mimosa/scripts/weather-v4.0.sh
-```
-7. If weather still shows the wrong city after restarting Conky, clear the cache:
-```bash
-rm ~/.cache/weather.json
-```
+`dev` and `both` machines run an SSH server. To connect from the desktop (or from VSCode Remote-SSH), add a `Host` entry for the dev machine to `home/private_dot_ssh/config` in this repo, then generate a key on the desktop and copy it over with `ssh-copy-id`.
 
 ---
 
-### 3. Network Interface
+## OpenWeatherMap (Conky weather)
 
-The network widget needs your actual interface name. Find it with:
-```bash
-ip link
-```
-Look for the interface showing `state UP` — it will be something like `wlp2s0` or `eth0`.
+Guide: https://malformed-blog.blogspot.com/2025/02/how-to-apply-theme.html
 
-Then update the Conky config:
-```bash
-sed -i 's/wlp9s0/YOUR_INTERFACE_NAME/g' ~/.config/conky/Mimosa/Mimosa.conf
-```
+1. Create a free account at https://openweathermap.org and verify your email.
+2. Profile, My API Keys: copy the key. **A new key can take a few hours to activate.**
+3. City ID: search for your city on https://old.openweathermap.org (the new site no longer shows IDs) and copy the number at the end of the URL, `https://old.openweathermap.org/city/XXXXXXX`.
+4. Give both to chezmoi when prompted. To change them later, edit `~/.config/chezmoi/chezmoi.toml`, then run `chezmoi apply`.
 
 ---
 
-### 4. Theme Activation (Cinnamon)
+## Day to day
 
-After install, apply the themes manually:
-- Open **System Settings → Themes**
-- Set **Applications** → `Orchis-Dark`
-- Set **Desktop** → `Orchis-Dark`
-- Set **Icons** → `Tela`
+| Task | Command |
+|---|---|
+| Edit a managed file | `chezmoi edit ~/.zshrc` then `chezmoi apply` |
+| See what would change | `chezmoi diff` |
+| Pull a change you made directly to a file back into the repo | `chezmoi re-add ~/.zshrc` |
+| Pull repo changes and apply them | `chezmoi update` |
+| Go to the repo | `chezmoi cd` |
 
----
-
-### 5. Start Conky
-```bash
-cd ~/.config/conky/Mimosa && bash start.sh
-```
-
-Conky is set to autostart on login via `~/.config/autostart/conky.desktop` with a 10 second delay to allow the desktop to load first.
-
----
-
-### 6. GitHub Authentication
-```bash
-gh auth login
-```
-Choose GitHub.com → HTTPS → Login with web browser.
-
----
-
-### 7. Syncthing (Personal machines only)
-
-> **Note:** Syncthing may become redundant if a personal Nextcloud server is set up.
-> When that happens, remove `syncthing` from `packages.txt` and the `personal` target from the Makefile.
-
-Syncthing runs as a service and is accessible at `http://localhost:8384` in your browser.
-To enable autostart:
-```bash
-systemctl --user enable syncthing
-systemctl --user start syncthing
-```
-
----
-
-## Repo Structure
-
-```
-dotfiles/
-├── Makefile                  # Run make help to see all commands
-├── packages.txt              # apt packages list
-├── configs/
-│   ├── zsh/
-│   │   ├── .zshrc            # Zsh config with Powerlevel9k
-│   │   └── .p10k.zsh         # Powerlevel10k prompt config
-│   ├── conky/
-│   │   └── Mimosa/           # Mimosa Verdant Conky theme
-│   ├── redshift/
-│   │   └── redshift.conf     # Redshift night light config
-│   └── themes/
-│       └── Orchis-Dark/      # GTK theme
-└── README.md
-```
-
----
-
-## Theme Sources & Credits
-
-| Component | Source |
-|-----------|--------|
-| Zsh | https://ohmyz.sh |
-| Powerlevel9k | https://github.com/Powerlevel9k/powerlevel9k |
-| Powerline Fonts | https://powerline.readthedocs.io/en/latest/installation/linux.html#fonts-installation |
-| Conky Mimosa Verdant | https://www.gnome-look.org/p/1869486 — by closebox73 |
-| Conky install guide | https://malformed-blog.blogspot.com/2025/02/how-to-apply-theme.html |
-| Orchis-Dark GTK | https://www.gnome-look.org/p/1357889 — by vinceliuice |
-| Tela Icons | https://github.com/vinceliuice/Tela-icon-theme — by vinceliuice |
-| Neofetch | https://github.com/dylanaraps/neofetch |
-| Redshift | https://github.com/jonls/redshift |
-| gh CLI | https://cli.github.com |
-| Syncthing | https://syncthing.net |
-| VSCode | https://code.visualstudio.com |
-| Brave | https://brave.com/linux |
-| Discord | https://discord.com |
+Packages and pinned versions are listed only in `home/.chezmoidata/packages.yaml`. Editing a list re-runs the script that installs it on the next `chezmoi apply`.
 
 ---
 
 ## Troubleshooting
 
-**Powerlevel9k prompt not rendering correctly**
-Make sure your terminal font is set to a Powerline font. See Manual Step 1 above.
+- **Conky has a black background:** set `own_window_argb_visual = false` in `Mimosa.conf` (already the default here).
+- **Weather shows the wrong city:** `rm ~/.cache/weather.json`, then restart Conky (`~/.config/conky/Mimosa/start.sh`).
+- **Conky icons show as squares:** the font cache is stale. Run `fc-cache -f ~/.local/share/fonts`.
+- **No network stats in Conky:** the interface name is wrong. Check `ip route show default`, then fix `net_interface` in `~/.config/chezmoi/chezmoi.toml` and `chezmoi apply`.
+- **`pixi`, `uv` or a tool is "not found" right after install:** open a new terminal.
+- **Docker "permission denied":** log out and back in after the first apply.
 
-**Black background behind Conky widgets**
-Edit `~/.config/conky/Mimosa/Mimosa.conf` and ensure:
+---
+
+## Layout
+
 ```
-own_window_argb_visual = false,
+dotfiles/
+├── .chezmoiroot              # tells chezmoi the source state is in home/
+├── legacy/                   # old Make setup, kept until the migration is verified
+└── home/
+    ├── .chezmoi.toml.tmpl    # machine_type and local-only prompts
+    ├── .chezmoiignore        # skips desktop files on dev machines; never manages SSH keys
+    ├── .chezmoidata/packages.yaml
+    ├── .chezmoiexternal.toml.tmpl   # Oh My Zsh, Powerlevel10k, MesloLGS NF
+    ├── .chezmoitemplates/    # shared script preamble
+    ├── .chezmoiscripts/      # apt, user tools, desktop apps and themes
+    ├── dot_zshrc, dot_p10k.zsh
+    ├── private_dot_config/   # git, conky, redshift, autostart (private_ = mode 700)
+    ├── private_dot_local/private_share/fonts/
+    └── private_dot_ssh/config
 ```
 
-**Weather showing wrong city**
-Clear the cache and restart:
-```bash
-rm ~/.cache/weather.json && killall conky && cd ~/.config/conky/Mimosa && bash start.sh
-```
+---
 
-**Conky icons showing as empty squares**
-Fonts aren't installed or cache needs refresh:
-```bash
-cp ~/.config/conky/Mimosa/fonts/*.ttf ~/.local/share/fonts/
-sudo fc-cache -fv
-```
+## References
 
-**Conky not moving to correct position**
-For `bottom_left` alignment, `gap_y` measures from the bottom edge.
-Lower number = closer to the taskbar. Negative values push it below.
-```bash
-grep "gap_y\|alignment" ~/.config/conky/Mimosa/Mimosa.conf
-```
-
-**Redshift not starting**
-Check autostart is enabled:
-```bash
-cat ~/.config/autostart/redshift-gtk.desktop | grep -E "Hidden|Autostart"
-```
-Both should be `false` and `true` respectively. If not, re-run `make redshift`.
+| Component | Source |
+|---|---|
+| chezmoi | https://www.chezmoi.io (see "Install packages declaratively" in the user guide) |
+| Oh My Zsh | https://ohmyz.sh |
+| Powerlevel10k | https://github.com/romkatv/powerlevel10k |
+| Conky Mimosa theme, by closebox73 | https://www.gnome-look.org/p/1869486 |
+| Conky Mimosa install guide | https://malformed-blog.blogspot.com/2025/02/how-to-apply-theme.html |
+| Orchis GTK theme, by vinceliuice | https://www.gnome-look.org/p/1357889 |
+| Tela icons, by vinceliuice | https://github.com/vinceliuice/Tela-icon-theme |
+| Redshift | https://github.com/jonls/redshift |
+| pixi | https://pixi.sh |
+| uv | https://docs.astral.sh/uv |
+| gitleaks | https://github.com/gitleaks/gitleaks |
+| Docker on Debian | https://docs.docker.com/engine/install/debian |

@@ -1,0 +1,41 @@
+{{ if ne .machine_type "dev" -}}
+{{ template "script-preamble.sh" . }}
+# Desktop apps, GTK theme, icons, font cache.
+# Orchis {{ .versions.orchis }}, Tela {{ .versions.tela }}: changing a pin in packages.yaml re-runs this script.
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# VSCode (its .deb also adds Microsoft's apt repo for updates)
+if ! command -v code >/dev/null; then
+    curl -fsSL -o "$tmp/vscode.deb" "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64"
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/vscode.deb"
+fi
+
+# Brave (https://brave.com/linux/)
+if ! command -v brave-browser >/dev/null; then
+    sudo curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg \
+        https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" \
+        | sudo tee /etc/apt/sources.list.d/brave-browser-release.list >/dev/null
+    sudo apt-get update
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y brave-browser
+fi
+
+# Discord
+if ! command -v discord >/dev/null; then
+    curl -fsSL -o "$tmp/discord.deb" "https://discord.com/api/download?platform=linux&format=deb"
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/discord.deb"
+fi
+
+# Orchis-Dark GTK theme, built from the pinned upstream tag (needs sassc).
+curl -fsSL "https://github.com/vinceliuice/Orchis-theme/archive/refs/tags/{{ .versions.orchis }}.tar.gz" | tar -xz -C "$tmp"
+(cd "$tmp/Orchis-theme-{{ .versions.orchis }}" && ./install.sh --color dark --size standard --dest "$HOME/.local/share/themes")
+
+# Tela icons from the pinned upstream tag.
+curl -fsSL "https://github.com/vinceliuice/Tela-icon-theme/archive/refs/tags/{{ .versions.tela }}.tar.gz" | tar -xz -C "$tmp"
+(cd "$tmp/Tela-icon-theme-{{ .versions.tela }}" && ./install.sh -d "$HOME/.local/share/icons")
+
+# Conky and MesloLGS fonts land in ~/.local/share/fonts via chezmoi; refresh the cache.
+fc-cache -f "$HOME/.local/share/fonts"
+{{ end -}}

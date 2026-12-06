@@ -1,0 +1,33 @@
+{{ template "script-preamble.sh" . }}
+{{- $dev := ne .machine_type "desktop" }}
+# User-level tools (no sudo). machine_type={{ .machine_type }}.
+# Re-runs whenever a tool list or pinned version in packages.yaml changes.
+
+# uv, then Python CLIs as uv tools. UV_NO_MODIFY_PATH: ~/.zshrc is managed by chezmoi.
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh
+uv_tools=({{ range .packages.uv_tool.base }} {{ . }}{{ end }}{{ if $dev }}{{ range .packages.uv_tool.dev }} {{ . }}{{ end }}{{ end }} )
+for tool in "${uv_tools[@]}"; do
+    uv tool install --quiet "$tool"
+done
+{{- if $dev }}
+
+# pixi, then global environments (conda-forge + bioconda).
+command -v pixi >/dev/null || curl -fsSL https://pixi.sh/install.sh | PIXI_NO_PATH_UPDATE=1 bash
+{{- range $env, $pkgs := .packages.pixi_global }}
+pixi global install --environment {{ $env }} --channel conda-forge --channel bioconda{{ range $pkgs }} {{ . }}{{ end }}
+{{- end }}
+
+# gitleaks release binary, checksum-verified.
+gitleaks_version="{{ .versions.gitleaks }}"
+if [ "$(gitleaks version 2>/dev/null || true)" != "$gitleaks_version" ]; then
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    base="https://github.com/gitleaks/gitleaks/releases/download/v${gitleaks_version}"
+    tarball="gitleaks_${gitleaks_version}_linux_x64.tar.gz"
+    curl -fsSL -o "$tmp/$tarball" "$base/$tarball"
+    curl -fsSL -o "$tmp/checksums.txt" "$base/gitleaks_${gitleaks_version}_checksums.txt"
+    (cd "$tmp" && grep " $tarball\$" checksums.txt | sha256sum -c -)
+    tar -xzf "$tmp/$tarball" -C "$tmp" gitleaks
+    install -D -m 0755 "$tmp/gitleaks" "$HOME/.local/bin/gitleaks"
+fi
+{{- end }}

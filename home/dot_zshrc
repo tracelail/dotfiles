@@ -1,0 +1,29 @@
+# Managed by chezmoi (github.com/tracelail/dotfiles). Edit with `chezmoi edit ~/.zshrc`.
+
+# Powerlevel10k instant prompt. Keep near the top.
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
+# Oh My Zsh, with powerlevel10k installed as a custom theme (both via .chezmoiexternal).
+export ZSH="$HOME/.oh-my-zsh"
+export ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/oh-my-zsh"  # keep runtime files out of the managed tree
+zstyle ':omz:update' mode disabled                                 # chezmoi updates Oh My Zsh
+ZSH_THEME="powerlevel10k/powerlevel10k"
+plugins=(git)
+source $ZSH/oh-my-zsh.sh
+
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+
+# PATH
+export PATH="$HOME/bin:$HOME/.local/bin:$HOME/.pixi/bin:$PATH"
+export PATH="$PATH:/usr/sbin"
+
+# Tool completions and loaders, only if installed.
+command -v pixi >/dev/null && eval "$(pixi completion --shell zsh)"
+
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+
+alias path='echo $PATH | tr ":" "\n"'
