@@ -18,6 +18,8 @@ Tested on Debian 12 (bookworm). Debian 13 (trixie) is supported: packages that d
 
 ## New machine
 
+> **With Claude Code:** follow Step 0 of [`NEW_MACHINE_SETUP.md`](NEW_MACHINE_SETUP.md), then tell Claude Code to work through it. It runs the steps below with you, fixes and logs any problems in [`docs/setup-log.md`](docs/setup-log.md), and hands you the diff to commit.
+
 1. Update the system:
    ```bash
    sudo apt update && sudo apt upgrade
